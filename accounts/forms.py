@@ -15,6 +15,12 @@ def normalize_mobile(value):
 
 
 class ContactCleanMixin:
+    def clean_full_name(self):
+        name = " ".join(self.cleaned_data["full_name"].split())
+        if len(name) < 2:
+            raise ValidationError("Enter your full name (at least 2 characters).")
+        return name
+
     def clean_email(self):
         return self.cleaned_data["email"].strip().lower()
 
@@ -68,9 +74,19 @@ class RegistrationForm(ContactCleanMixin, forms.ModelForm):
 
 
 class StaffCreateForm(RegistrationForm):
-    """BR-05: staff accounts are created only by a logged-in staff user."""
+    """BR-05: staff accounts are created only by a logged-in staff user.
+
+    A staff member can only add staff to their own barangay (BR-08).
+    """
 
     account_role = User.Role.STAFF
+
+    def __init__(self, *args, creator, **kwargs):
+        super().__init__(*args, **kwargs)
+        field = self.fields["barangay"]
+        field.queryset = Barangay.objects.filter(pk=creator.barangay_id, is_active=True)
+        field.initial = creator.barangay_id
+        field.empty_label = None
 
 
 class LoginForm(AuthenticationForm):
