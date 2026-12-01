@@ -13,7 +13,10 @@ from .decorators import resident_required, staff_required
 from .forms import LoginForm, ProfileForm, RegistrationForm, StaffCreateForm
 from .models import User
 
-
+def csrf_failure(request, reason=""):
+    """Friendly page instead of Django's default CSRF error (nothing is saved)."""
+    return render(request, "403_csrf.html", status=403)
+    
 def home(request):
     if request.user.is_authenticated:
         return redirect("accounts:dashboard")
