@@ -5,31 +5,37 @@ from django.contrib.auth.views import LoginView, PasswordChangeView
 from django.contrib.messages.views import SuccessMessageMixin
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from schedules.services import current_announcements, upcoming_for_barangay
 
 from .decorators import resident_required, staff_required
 from .forms import LoginForm, ProfileForm, RegistrationForm, StaffCreateForm
 from .models import User
+from .utils import save_form_atomically
 
 
+def csrf_failure(request, reason=""):
+    """Friendly page instead of Django's default CSRF error (nothing is saved)."""
+    return render(request, "403_csrf.html", status=403)
+
+
+@require_safe
 def home(request):
     if request.user.is_authenticated:
         return redirect("accounts:dashboard")
     return render(request, "home.html")
 
 
+@require_http_methods(["GET", "POST"])
 def register(request):
     if request.user.is_authenticated:
         return redirect("accounts:dashboard")
     form = RegistrationForm(request.POST or None)
-    if request.method == "POST":
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Account created successfully. You can now log in.")
-            return redirect("accounts:login")
-        messages.error(request, "Please correct the errors below.")
+    if request.method == "POST" and save_form_atomically(
+        request, form, "Account created successfully. You can now log in."
+    ):
+        return redirect("accounts:login")  # redirect after POST: no duplicate submissions
     return render(request, "form_page.html", {
         "form": form,
         "title": "Create a resident account",
@@ -69,6 +75,7 @@ def logout_view(request):
 
 
 @login_required
+@require_safe
 def dashboard(request):
     """Send each user to the dashboard for their role."""
     if request.user.role == User.Role.STAFF:
@@ -77,6 +84,7 @@ def dashboard(request):
 
 
 @resident_required
+@require_safe
 def resident_dashboard(request):
     barangay = request.user.barangay
     return render(request, "accounts/resident_dashboard.html", {
@@ -86,6 +94,7 @@ def resident_dashboard(request):
 
 
 @staff_required
+@require_safe
 def staff_dashboard(request):
     from schedules.models import RouteSchedule
 
@@ -100,20 +109,18 @@ def staff_dashboard(request):
 
 
 @login_required
+@require_safe
 def profile(request):
     # No user id in the URL: a user can only ever see their own profile.
     return render(request, "accounts/profile.html", {"profile_user": request.user})
 
 
 @login_required
+@require_http_methods(["GET", "POST"])
 def profile_edit(request):
     form = ProfileForm(request.POST or None, instance=request.user)
-    if request.method == "POST":
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Your profile was updated.")
-            return redirect("accounts:profile")
-        messages.error(request, "Please correct the errors below.")
+    if request.method == "POST" and save_form_atomically(request, form, "Your profile was updated."):
+        return redirect("accounts:profile")
     return render(request, "form_page.html", {
         "form": form,
         "title": "Edit profile",
@@ -134,14 +141,11 @@ class ChangePasswordView(SuccessMessageMixin, PasswordChangeView):
 
 
 @staff_required
+@require_http_methods(["GET", "POST"])
 def staff_create(request):
-    form = StaffCreateForm(request.POST or None)
-    if request.method == "POST":
-        if form.is_valid():
-            user = form.save()
-            messages.success(request, f"Staff account created for {user.full_name}.")
-            return redirect("accounts:staff_dashboard")
-        messages.error(request, "Please correct the errors below.")
+    form = StaffCreateForm(request.POST or None, creator=request.user)
+    if request.method == "POST" and save_form_atomically(request, form, "Staff account created."):
+        return redirect("accounts:staff_dashboard")
     return render(request, "form_page.html", {
         "form": form,
         "title": "Create a staff account",
