@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import F, Q
 from django.utils import timezone
@@ -38,6 +39,7 @@ class RouteSchedule(models.Model):
                 name="uniq_route_schedule",
             )
         ]
+        indexes = [models.Index(fields=["barangay", "is_active"], name="idx_sched_barangay_active")]
 
     def __str__(self):
         return f"{self.route_name} - {self.get_collection_day_display()} {self.collection_time:%H:%M}"
@@ -51,7 +53,7 @@ class Announcement(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="announcements"
     )
     title = models.CharField(max_length=150)
-    message = models.TextField()
+    message = models.TextField(max_length=2000)
     posted_at = models.DateTimeField(default=timezone.now)
     expires_at = models.DateTimeField(null=True, blank=True)
 
@@ -65,9 +67,16 @@ class Announcement(models.Model):
                 name="announcement_expires_after_posted",
             )
         ]
+        indexes = [models.Index(fields=["barangay", "expires_at"], name="idx_ann_barangay_expires")]
 
     def __str__(self):
         return self.title
+
+    def clean(self):
+        super().clean()
+        # BR-11 again at model level, so admin or shell saves cannot skip it.
+        if self.expires_at and self.posted_at and self.expires_at <= self.posted_at:
+            raise ValidationError({"expires_at": "The expiry must be later than the posting time."})
 
     @property
     def is_expired(self):
