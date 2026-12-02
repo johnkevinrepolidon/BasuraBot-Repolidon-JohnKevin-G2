@@ -78,3 +78,31 @@ git push -u origin feature/schedule-management   # open a Pull Request into deve
 # repeat for feature/announcements, then open a PR from develop into main
 ```
 Example commit messages: `Add RouteSchedule model and migration`, `Add schedule create form with duplicate check`, `Restrict staff portal to own barangay`, `Add announcement expiry validation`, `Update README with setup steps`.
+
+
+## Running the tests
+
+Activate the virtual environment, then run:
+
+    python manage.py test
+
+Run one app or one file:
+
+    python manage.py test accounts
+    python manage.py test schedules
+    python manage.py test schedules.test_hardening
+
+Django creates a temporary test database (`test_<DB_NAME>`) and removes it afterward, so your database user must be allowed to create databases. On Supabase, add `--keepdb` to reuse the test database and avoid a cleanup error at the end:
+
+    python manage.py test --keepdb
+
+All tests must pass. They cover valid and invalid input, login required, role checks, access to another barangay's records, CSRF, error pages and database constraints.
+
+## Security and hardening (PD3)
+
+- `DEBUG` is read from `.env` and is off unless you set `DEBUG=True`. `SECRET_KEY` must be set in `.env`.
+- Custom 400, 403, 404 and 500 pages; no debug traceback pages when `DEBUG=False`.
+- Every core view checks login and role in the view; staff see and change only their own barangay's records.
+- Changes only happen on POST (with a CSRF token), followed by a redirect. Deleting asks for confirmation.
+- Saves run inside `transaction.atomic()`; duplicate or conflict errors become form messages, not crashes.
+- To try the error pages locally, set `DEBUG=False` in `.env` and restart the server.
