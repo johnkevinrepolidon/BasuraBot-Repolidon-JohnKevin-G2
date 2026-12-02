@@ -17,6 +17,12 @@ class ScheduleForm(forms.ModelForm):
         self.barangay = barangay  # always the logged-in staff's own barangay (BR-08)
         super().__init__(*args, **kwargs)
 
+    def clean_route_name(self):
+        name = " ".join(self.cleaned_data["route_name"].split())
+        if len(name) < 3:
+            raise forms.ValidationError("Route name must be at least 3 characters.")
+        return name
+
     def clean(self):
         cleaned = super().clean()
         route, day, at = (cleaned.get(k) for k in ("route_name", "collection_day", "collection_time"))
@@ -53,6 +59,12 @@ class AnnouncementForm(forms.ModelForm):
         self.posted_by = posted_by
         super().__init__(*args, **kwargs)
         self.fields["expires_at"].input_formats = [DT_LOCAL, "%Y-%m-%d %H:%M"]
+
+    def clean_title(self):
+        title = " ".join(self.cleaned_data["title"].split())
+        if len(title) < 3:
+            raise forms.ValidationError("Title must be at least 3 characters.")
+        return title
 
     def clean_expires_at(self):
         expires_at = self.cleaned_data.get("expires_at")

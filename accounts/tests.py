@@ -159,3 +159,46 @@ class ProfileTests(TestCase):
             "mobile_number": "09170000001", "notification_pref": "BOTH",
         })
         self.assertIn("email", response.context["form"].errors)
+
+
+class HardeningAccountTests(TestCase):
+    def setUp(self):
+        self.b1 = Barangay.objects.create(barangay_name="Mambaling", city_municipality="Cebu City")
+        self.b2 = Barangay.objects.create(barangay_name="Labangon", city_municipality="Cebu City")
+        make_user(self.b1, "res@example.com")
+        make_user(self.b1, "staff@example.com", role=User.Role.STAFF, mobile="09170000002")
+
+    def new_staff_data(self, barangay):
+        return {
+            "full_name": "New Staff", "email": "new@example.com", "mobile_number": "09175550000",
+            "barangay": barangay.pk, "password1": "Secret123", "password2": "Secret123",
+        }
+
+    def test_staff_cannot_create_staff_for_another_barangay(self):
+        self.client.login(username="staff@example.com", password="Secret123")
+        response = self.client.post(reverse("accounts:staff_create"), self.new_staff_data(self.b2))
+        self.assertIn("barangay", response.context["form"].errors)
+        self.assertFalse(User.objects.filter(email="new@example.com").exists())
+
+    def test_logout_requires_post(self):
+        self.client.login(username="res@example.com", password="Secret123")
+        self.assertEqual(self.client.get(reverse("accounts:logout")).status_code, 405)
+        self.assertEqual(self.client.get(reverse("accounts:resident_dashboard")).status_code, 200)
+
+    def test_whitespace_only_name_rejected(self):
+        response = self.client.post(reverse("accounts:register"), {
+            "full_name": "   ", "email": "x@example.com", "mobile_number": "09171112222",
+            "barangay": self.b1.pk, "password1": "Secret123", "password2": "Secret123",
+        })
+        self.assertIn("full_name", response.context["form"].errors)
+
+    def test_env_bool_parsing(self):
+        import os
+        from unittest import mock
+
+        from basurabot.settings import env_bool
+
+        with mock.patch.dict(os.environ, {"FLAG_A": "True", "FLAG_B": "no"}):
+            self.assertTrue(env_bool("FLAG_A"))
+            self.assertFalse(env_bool("FLAG_B"))
+            self.assertFalse(env_bool("FLAG_MISSING"))
