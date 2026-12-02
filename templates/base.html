@@ -36,5 +36,24 @@
   {% endif %}
   {% block content %}{% endblock %}
 </main>
+<script>
+  // Prevent duplicate submissions: lock a form after its first submit.
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (form.getAttribute("data-submitted")) { e.preventDefault(); return; }
+    form.setAttribute("data-submitted", "1");
+    var buttons = form.querySelectorAll("button[type=submit]");
+    for (var i = 0; i < buttons.length; i++) { buttons[i].disabled = true; }
+  });
+  // Re-enable forms if the user comes back with the browser Back button.
+  window.addEventListener("pageshow", function () {
+    var forms = document.querySelectorAll("form[data-submitted]");
+    for (var i = 0; i < forms.length; i++) {
+      forms[i].removeAttribute("data-submitted");
+      var buttons = forms[i].querySelectorAll("button[type=submit]");
+      for (var j = 0; j < buttons.length; j++) { buttons[j].disabled = false; }
+    }
+  });
+</script>
 </body>
 </html>
