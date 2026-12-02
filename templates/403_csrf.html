@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Session expired{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Form expired (403)</h1>
+  <p>Your form could not be verified. This usually happens when the page was open for a long time or cookies are blocked. Nothing was saved. Please go back, reload the page, and try again.</p>
+  {% if user.is_authenticated %}<a class="btn" href="{% url 'accounts:dashboard' %}">Go to my dashboard</a>
+  {% else %}<a class="btn" href="{% url 'accounts:login' %}">Log in</a>{% endif %}
+</div>
+{% endblock %}
