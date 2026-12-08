@@ -7,9 +7,35 @@ from schedules.models import Announcement, RouteSchedule
 
 BARANGAYS = ["Mambaling", "Basak San Nicolas", "Labangon", "Punta Princesa", "Pasil", "Guadalupe"]
 
+SCHEDULES = {
+    "Mambaling": [
+        ("BIODEGRADABLE", "Mambaling Main Road", "MON", time(6, 0)),
+        ("RECYCLABLE", "Mambaling Main Road", "WED", time(7, 30)),
+        ("RESIDUAL", "Mambaling Interior Streets", "FRI", time(6, 30)),
+        ("BIODEGRADABLE", "Mambaling Market Area", "THU", time(5, 30)),
+    ],
+    "Labangon": [
+        ("BIODEGRADABLE", "Labangon Highway", "TUE", time(6, 0)),
+        ("RECYCLABLE", "Labangon Highway", "SAT", time(7, 0)),
+    ],
+}
+
+ANNOUNCEMENTS = {
+    "Mambaling": [
+        ("Segregate before you set out your waste",
+         "Please set out your garbage only on your scheduled collection day."),
+        ("Recyclables collection moved to the barangay hall",
+         "This month, bring clean plastic bottles and paper to the barangay hall every Wednesday morning."),
+    ],
+    "Labangon": [
+        ("Drainage cleanup this weekend",
+         "Residents are invited to join the drainage cleanup on Saturday at 7 AM."),
+    ],
+}
+
 
 class Command(BaseCommand):
-    help = "Create demo barangays, test accounts and sample schedules/announcements."
+    help = "Create demo barangays, test accounts and sample schedules/announcements (safe to run many times)."
 
     def handle(self, *args, **options):
         for name in BARANGAYS:
@@ -30,21 +56,26 @@ class Command(BaseCommand):
                     mobile_number=mobile, role=role, barangay=barangay,
                 )
 
-        staff = User.objects.get(email="staff@basurabot.test")
-        samples = [
-            ("BIODEGRADABLE", "Mambaling Main Road", "MON", time(6, 0)),
-            ("RECYCLABLE", "Mambaling Main Road", "WED", time(7, 30)),
-            ("RESIDUAL", "Mambaling Interior Streets", "FRI", time(6, 30)),
-        ]
-        for category, route, day, at in samples:
-            RouteSchedule.objects.get_or_create(
-                barangay=mambaling, route_name=route, collection_day=day, collection_time=at,
-                defaults={"waste_category": category},
-            )
-        Announcement.objects.get_or_create(
-            barangay=mambaling, title="Segregate before you set out your waste",
-            defaults={"posted_by": staff, "message": "Please set out your garbage only on your scheduled collection day."},
-        )
+        staff_by_barangay = {
+            "Mambaling": User.objects.get(email="staff@basurabot.test"),
+            "Labangon": User.objects.get(email="staff2@basurabot.test"),
+        }
+        barangay_by_name = {"Mambaling": mambaling, "Labangon": labangon}
+
+        for barangay_name, rows in SCHEDULES.items():
+            for category, route, day, at in rows:
+                RouteSchedule.objects.get_or_create(
+                    barangay=barangay_by_name[barangay_name], route_name=route,
+                    collection_day=day, collection_time=at,
+                    defaults={"waste_category": category},
+                )
+        for barangay_name, rows in ANNOUNCEMENTS.items():
+            for title, message in rows:
+                Announcement.objects.get_or_create(
+                    barangay=barangay_by_name[barangay_name], title=title,
+                    defaults={"posted_by": staff_by_barangay[barangay_name], "message": message},
+                )
+
         self.stdout.write(self.style.SUCCESS("Demo data ready."))
         self.stdout.write("Staff:    staff@basurabot.test / Staff12345")
         self.stdout.write("Resident: resident@basurabot.test / Resident123")
